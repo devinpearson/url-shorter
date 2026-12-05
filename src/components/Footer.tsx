@@ -29,6 +29,16 @@ export default function Footer() {
           © {new Date().getFullYear()} Devin Pearson. An independent, unofficial service for clubs,
           not affiliated with or endorsed by Toastmasters International.
         </p>
+        <p className="mt-3 text-center text-xs text-gray-500">
+          Built by{" "}
+          <a href="https://devinpearson.me" className="underline hover:text-gray-900">
+            Devin Pearson
+          </a>
+          {" · "}
+          <a href="https://devinpearson.me/toastmasters" className="underline hover:text-gray-900">
+            More Toastmasters tools
+          </a>
+        </p>
       </div>
     </footer>
   );
