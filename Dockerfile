@@ -2,24 +2,25 @@
 # On the server it runs beside its own PostgreSQL in deploy/compose.yml, behind the host's nginx.
 
 # ---- Build the web app and the backend ----
-FROM node:22-bookworm-slim AS build
+FROM oven/bun:1.3.5-slim AS build
 WORKDIR /app
 
 # Git hooks aren't needed in the image.
 ENV HUSKY=0
-COPY package.json package-lock.json ./
-RUN npm ci
+# bun.lock is migrated from package-lock.json (bun pm migrate) and holds the same versions.
+COPY package.json bun.lock ./
+RUN bun install --frozen-lockfile
 
 COPY . .
-RUN npm run build && npm run build:backend
+RUN bun run build && bun run build:backend
 
 # ---- Production: runtime dependencies and the built files only ----
-FROM node:22-bookworm-slim AS production
+FROM oven/bun:1.3.5-slim AS production
 WORKDIR /app
 
 ENV NODE_ENV=production
-COPY package.json package-lock.json ./
-RUN npm ci --omit=dev --ignore-scripts && npm cache clean --force
+COPY package.json bun.lock ./
+RUN bun install --frozen-lockfile --production --ignore-scripts && rm -rf /root/.bun/install/cache
 
 # backend/package.json marks the compiled backend as CommonJS (the root package is ESM).
 COPY backend/package.json ./backend/package.json
@@ -33,7 +34,7 @@ ENV STATIC_DIR=/app/dist
 EXPOSE 8090
 
 # Nothing is written to disk, so run as the image's unprivileged user.
-USER node
+USER bun
 
 # Applies pending migrations, then serves.
-CMD ["node", "backend/dist/index.js"]
+CMD ["bun", "backend/dist/index.js"]
