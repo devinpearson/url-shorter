@@ -56,7 +56,7 @@ cd ~/stacks/club-links
 docker compose ps
 docker compose logs -f app
 docker compose exec db psql -U club_links -d club_links -c '\dt'
-docker compose exec app node backend/dist/scripts/listInactiveLinks.js 365   # unused links
+docker compose exec app bun backend/dist/scripts/listInactiveLinks.js 365   # unused links
 ```
 
 ## Rolling back
