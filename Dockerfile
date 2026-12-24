@@ -2,7 +2,7 @@
 # On the server it runs beside its own PostgreSQL in deploy/compose.yml, behind the host's nginx.
 
 # ---- Build the web app and the backend ----
-FROM oven/bun:1.3.5-slim AS build
+FROM oven/bun:1.3.14-slim AS build
 WORKDIR /app
 
 # Git hooks aren't needed in the image.
@@ -15,7 +15,9 @@ COPY . .
 RUN bun run build && bun run build:backend
 
 # ---- Production: runtime dependencies and the built files only ----
-FROM oven/bun:1.3.5-slim AS production
+FROM oven/bun:1.3.14-slim AS production
+# Security updates released since the base image was built.
+RUN apt-get update && apt-get upgrade -y && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 
 ENV NODE_ENV=production
