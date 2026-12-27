@@ -2,9 +2,11 @@ import { Link } from "react-router-dom";
 
 const LINKS = [
   { to: "/dashboard", label: "Your links" },
+  { to: "/help", label: "Help" },
   { to: "/about", label: "About" },
   { to: "/contact", label: "Contact" },
   { to: "/terms", label: "Terms of Use" },
+  { to: "/privacy", label: "Privacy" },
   { to: "/contact?topic=report", label: "Report a link" },
 ];
 

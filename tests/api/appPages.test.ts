@@ -6,6 +6,8 @@ describe("isAppPagePath", () => {
     ["/", true],
     ["/dashboard", true],
     ["/About", true],
+    ["/help", true],
+    ["/Privacy", true],
     ["/stats", true],
     ["/stats/club-roles", true],
     ["/stats/a/b", false],

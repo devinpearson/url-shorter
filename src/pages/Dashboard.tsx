@@ -1,22 +1,22 @@
 import axios from "axios";
-import { QrCode as QrCodeIcon, Search, Trash2 } from "lucide-react";
+import { Check, Copy, QrCode as QrCodeIcon, Search, Trash2 } from "lucide-react";
 import { type FormEvent, useEffect, useState } from "react";
 import { Link, Navigate, useSearchParams } from "react-router-dom";
+import { CHOOSE_OWNER, LinkOwnerSelect, useLinkOwner } from "../components/LinkOwner";
 import { Button, buttonVariants } from "../components/ui/button";
 import { Card } from "../components/ui/card";
 import { Input } from "../components/ui/input";
 import {
   apiErrorMessage,
-  type ClubSummary,
   createShortUrl,
   deleteLink,
-  fetchClubs,
   type ShortUrl,
   shortLink,
   shortLinkLabel,
 } from "../lib/api";
 import { useAuth } from "../lib/auth";
 import { normalizeShortName, shortNameProblem, tidyShortNameInput } from "../lib/shortNames";
+import { plural } from "../lib/utils";
 
 export default function Dashboard() {
   const { user } = useAuth();
@@ -25,10 +25,10 @@ export default function Dashboard() {
   const [customShortId, setCustomShortId] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [search, setSearch] = useState("");
-  const [clubs, setClubs] = useState<ClubSummary[]>([]);
+  const [copied, setCopied] = useState<string | null>(null);
   // /dashboard?club=<slug> starts with that club chosen (from the club's page).
   const [params] = useSearchParams();
-  const [clubChoice, setClubChoice] = useState<string | null>(null);
+  const owner = useLinkOwner(user, params.get("club"));
 
   useEffect(() => {
     if (!user) return;
@@ -36,15 +36,12 @@ export default function Dashboard() {
       .get<ShortUrl[]>("/api/urls")
       .then((res) => setUrls(Array.isArray(res.data) ? res.data : []))
       .catch((err) => setError(apiErrorMessage(err)));
-    fetchClubs()
-      .then(setClubs)
-      .catch(() => setClubs([]));
   }, [user]);
 
   if (user === null) return <Navigate to="/login?next=/dashboard" replace />;
 
-  const clubFor = (url: ShortUrl) => clubs.find((c) => c.id === url.clubId);
-  const clubId = clubChoice ?? clubs.find((c) => c.slug === params.get("club"))?.id ?? "";
+  const { clubs, clubId } = owner;
+  const clubFor = (url: ShortUrl) => clubs?.find((c) => c.id === url.clubId);
 
   const query = search.trim().toLowerCase();
   const visible = query
@@ -64,6 +61,10 @@ export default function Dashboard() {
       setError(problem);
       return;
     }
+    if (clubId === null) {
+      setError(CHOOSE_OWNER);
+      return;
+    }
     try {
       const created = await createShortUrl({ originalUrl, customShortId: name, clubId });
       setUrls((prev) => [created, ...prev]);
@@ -72,6 +73,16 @@ export default function Dashboard() {
       setError(null);
     } catch (err) {
       setError(apiErrorMessage(err));
+    }
+  };
+
+  const handleCopy = async (shortId: string) => {
+    try {
+      await navigator.clipboard.writeText(shortLink(shortId));
+      setCopied(shortId);
+      window.setTimeout(() => setCopied((now) => (now === shortId ? null : now)), 2000);
+    } catch {
+      setError("Couldn't copy automatically. Press and hold the link to copy it instead.");
     }
   };
 
@@ -90,7 +101,7 @@ export default function Dashboard() {
 
   return (
     <div className="mx-auto max-w-2xl px-4 py-8">
-      <h2 className="mb-4 font-sans text-2xl font-bold text-gray-900">Your short links</h2>
+      <h1 className="mb-4 text-2xl font-bold text-gray-900">Your short links</h1>
       {error && (
         <div
           role="alert"
@@ -99,51 +110,42 @@ export default function Dashboard() {
           {error}
         </div>
       )}
-      <form onSubmit={handleCreate} className="mb-6 flex flex-col gap-2 sm:flex-row">
-        <Input
-          className="flex-1 text-base"
-          placeholder="Paste your long link (e.g. Zoom)"
-          value={originalUrl}
-          onChange={(e) => setOriginalUrl(e.target.value)}
-          type="url"
-          aria-label="Paste your long link"
-        />
-        <Input
-          className="text-base sm:w-44"
-          placeholder="Short name (optional)"
-          value={customShortId}
-          onChange={(e) => setCustomShortId(tidyShortNameInput(e.target.value))}
-          type="text"
-          autoCapitalize="none"
-          autoCorrect="off"
-          spellCheck={false}
-          aria-label="Short name (optional)"
-          maxLength={32}
-        />
-        <Button type="submit">Shorten</Button>
-      </form>
-      {clubs.length > 0 && (
-        <div className="-mt-4 mb-6 flex items-center gap-2 text-sm">
-          <label htmlFor="new-link-club" className="text-gray-700">
-            For
-          </label>
-          <select
-            id="new-link-club"
-            value={clubId}
-            onChange={(e) => setClubChoice(e.target.value)}
-            className="border-input h-9 rounded-md border bg-white px-2"
-          >
-            <option value="">Just me</option>
-            {clubs.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name}
-              </option>
-            ))}
-          </select>
+      <form onSubmit={handleCreate} className="mb-8 space-y-3">
+        <div className="flex flex-col gap-2 sm:flex-row">
+          <Input
+            className="flex-1 text-base"
+            placeholder="Paste your long link (e.g. Zoom)"
+            value={originalUrl}
+            onChange={(e) => setOriginalUrl(e.target.value)}
+            type="url"
+            aria-label="Paste your long link"
+          />
+          <Input
+            className="text-base sm:w-52"
+            placeholder="Short name (optional)"
+            value={customShortId}
+            onChange={(e) => setCustomShortId(tidyShortNameInput(e.target.value))}
+            type="text"
+            autoCapitalize="none"
+            autoCorrect="off"
+            spellCheck={false}
+            aria-label="Short name (optional)"
+            maxLength={32}
+          />
         </div>
-      )}
+        <LinkOwnerSelect {...owner} />
+        <Button type="submit" className="w-full sm:w-auto" disabled={!clubs}>
+          Shorten
+        </Button>
+      </form>
       {user && urls.length === 0 && !error && (
-        <p className="text-muted-foreground">No links yet. Paste one above to get started.</p>
+        <p className="text-muted-foreground">
+          No links yet. Paste one above to get started, or read the{" "}
+          <Link to="/help" className="text-primary underline">
+            first steps
+          </Link>
+          .
+        </p>
       )}
       {urls.length > 0 && (
         <div className="relative mb-4">
@@ -166,13 +168,16 @@ export default function Dashboard() {
       )}
       <div className="space-y-4">
         {visible.map((url) => (
-          <Card key={url.id} className="flex items-center justify-between gap-4 p-4">
+          <Card
+            key={url.id}
+            className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between sm:gap-4"
+          >
             <div className="min-w-0">
               <a
                 href={shortLink(url.shortId)}
                 target="_blank"
                 rel="noreferrer"
-                className="text-primary mb-1 block truncate text-lg font-semibold hover:underline"
+                className="text-primary mb-1 block text-lg font-semibold wrap-anywhere hover:underline"
               >
                 {shortLinkLabel(url.shortId)}
               </a>
@@ -184,13 +189,27 @@ export default function Dashboard() {
                 <div className="mt-1 text-xs text-gray-600">{clubFor(url)?.name}</div>
               )}
             </div>
-            <div className="flex shrink-0 items-center gap-2 text-right">
+            <div className="flex shrink-0 flex-wrap items-center gap-2">
               <Link
                 to={`/stats/${url.shortId}`}
-                className="text-lg font-bold text-gray-900 hover:underline"
+                className="mr-auto font-bold whitespace-nowrap text-gray-900 hover:underline sm:mr-1"
               >
-                {url.clicks} clicks
+                {plural(url.clicks, "click")}
               </Link>
+              <Button
+                variant="outline"
+                size="sm"
+                className="gap-1.5"
+                aria-label={`Copy ${url.shortId}`}
+                onClick={() => handleCopy(url.shortId)}
+              >
+                {copied === url.shortId ? (
+                  <Check className="size-4" aria-hidden="true" />
+                ) : (
+                  <Copy className="size-4" aria-hidden="true" />
+                )}
+                {copied === url.shortId ? "Copied" : "Copy"}
+              </Button>
               <Link
                 to={`/stats/${url.shortId}`}
                 className={buttonVariants({ variant: "outline", size: "sm", className: "gap-1.5" })}
@@ -200,8 +219,9 @@ export default function Dashboard() {
                 Manage
               </Link>
               <Button
-                variant="destructive"
+                variant="ghost"
                 size="icon"
+                className="text-destructive size-9"
                 aria-label={`Delete ${url.shortId}`}
                 onClick={() => handleDelete(url.shortId)}
               >

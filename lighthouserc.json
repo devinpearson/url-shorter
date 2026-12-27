@@ -9,6 +9,8 @@
         "http://127.0.0.1:5102/about",
         "http://127.0.0.1:5102/contact",
         "http://127.0.0.1:5102/terms",
+        "http://127.0.0.1:5102/privacy",
+        "http://127.0.0.1:5102/help",
         "http://127.0.0.1:5102/login"
       ],
       "numberOfRuns": 3,

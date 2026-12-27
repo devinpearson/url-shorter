@@ -85,6 +85,9 @@ test.describe("short links", () => {
 
     const link = page.getByRole("link", { name: new RegExp(`/${name}$`) });
     await expect(link).toBeVisible();
+    // Nothing sticks out past the side of a phone screen.
+    const overflow = "document.documentElement.scrollWidth - window.innerWidth";
+    expect(await page.evaluate<number>(overflow)).toBeLessThanOrEqual(0);
     page.once("dialog", (dialog) => dialog.accept());
     await page.getByRole("button", { name: `Delete ${name}` }).click();
     await expect(link).toHaveCount(0);

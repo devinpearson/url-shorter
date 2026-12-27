@@ -204,6 +204,12 @@ describe("signing in another way with the same email", () => {
     expect((await other.get("/api/auth/me")).body).not.toBeNull();
   });
 
+  it("doesn't show an email address as someone's name", async () => {
+    const joan = await findOrCreateUser(db(), { ...password, displayName: email });
+    expect(joan.displayName).toBe(email.split("@")[0]);
+    expect(joan.email).toBe(email);
+  });
+
   it("goes back to the login page with the reason, logged out", async () => {
     vi.spyOn(Auth0Strategy.prototype, "authenticate").mockImplementation(function (
       this: Auth0Strategy,

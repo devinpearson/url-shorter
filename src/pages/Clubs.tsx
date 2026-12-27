@@ -7,8 +7,7 @@ import { Input } from "../components/ui/input";
 import { apiErrorMessage, type ClubSummary, createClub, fetchClubs } from "../lib/api";
 import { useAuth } from "../lib/auth";
 import { normalizeShortName, shortNameProblem, tidyShortNameInput } from "../lib/shortNames";
-
-const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
+import { plural } from "../lib/utils";
 
 export default function Clubs() {
   const { user } = useAuth();

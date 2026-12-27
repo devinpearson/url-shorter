@@ -7,6 +7,7 @@ import Landing from "./Landing";
 vi.mock("../lib/api", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../lib/api")>()),
   fetchCurrentUser: vi.fn(),
+  fetchClubs: vi.fn(),
   createShortUrl: vi.fn(),
   startLogin: vi.fn(),
 }));
@@ -19,7 +20,19 @@ const created = {
   clicks: 0,
 };
 
-beforeEach(() => vi.resetAllMocks());
+const club = {
+  id: "c1",
+  slug: "sunrise",
+  name: "Sunrise Speakers",
+  memberCount: 2,
+  linkCount: 0,
+  shared: true,
+};
+
+beforeEach(() => {
+  vi.resetAllMocks();
+  vi.mocked(api.fetchClubs).mockResolvedValue([]);
+});
 
 describe("Landing", () => {
   it("asks logged-out visitors to log in and shorten", async () => {
@@ -87,6 +100,35 @@ describe("Landing", () => {
     expect(await screen.findByText(/your short link is ready/i)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /\/club-roles$/ })).toBeInTheDocument();
     expect(api.createShortUrl).toHaveBeenCalledTimes(1);
+  });
+
+  it("asks an officer with a club who the link typed before login is for", async () => {
+    vi.mocked(api.fetchCurrentUser).mockResolvedValue(officer);
+    vi.mocked(api.fetchClubs).mockResolvedValue([club]);
+    vi.mocked(api.createShortUrl).mockResolvedValue({ ...created, clubId: "c1" });
+    api.savePendingLink({ originalUrl: created.originalUrl, customShortId: "club-roles" });
+
+    const { user } = renderPage(<Landing />);
+    expect(await screen.findByRole("status")).toHaveTextContent(/check who this link is for/i);
+    expect(api.createShortUrl).not.toHaveBeenCalled();
+    expect(screen.getByLabelText("Who is this link for?")).toHaveValue("c1");
+
+    await user.click(screen.getByRole("button", { name: /shorten link/i }));
+    expect(api.createShortUrl).toHaveBeenCalledWith({
+      originalUrl: created.originalUrl,
+      customShortId: "club-roles",
+      clubId: "c1",
+    });
+    expect(await screen.findByText(/belongs to Sunrise Speakers/)).toBeInTheDocument();
+  });
+
+  it("still makes a personal link when the clubs can't be loaded", async () => {
+    vi.mocked(api.fetchCurrentUser).mockResolvedValue(officer);
+    vi.mocked(api.fetchClubs).mockRejectedValue(new Error("boom"));
+    vi.mocked(api.createShortUrl).mockResolvedValue(created);
+    api.savePendingLink({ originalUrl: created.originalUrl });
+    renderPage(<Landing />);
+    expect(await screen.findByText(/your short link is ready/i)).toBeInTheDocument();
   });
 
   it("shows the API's message and keeps the input when creating fails", async () => {

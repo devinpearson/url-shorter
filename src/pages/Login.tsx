@@ -62,6 +62,10 @@ export default function Login() {
           <Link to="/terms" className="underline hover:text-gray-700">
             Terms of Use
           </Link>
+          . See{" "}
+          <Link to="/privacy" className="underline hover:text-gray-700">
+            what we keep about you
+          </Link>
           .
         </p>
       </div>

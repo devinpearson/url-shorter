@@ -10,9 +10,11 @@ import ClubPage from "./pages/ClubPage";
 import Clubs from "./pages/Clubs";
 import Contact from "./pages/Contact";
 import Dashboard from "./pages/Dashboard";
+import Help from "./pages/Help";
 import Join from "./pages/Join";
 import Landing from "./pages/Landing";
 import Login from "./pages/Login";
+import Privacy from "./pages/Privacy";
 import Stats from "./pages/Stats";
 import Terms from "./pages/Terms";
 
@@ -36,6 +38,8 @@ ReactDOM.createRoot(root).render(
             <Route path="about" element={<About />} />
             <Route path="contact" element={<Contact />} />
             <Route path="terms" element={<Terms />} />
+            <Route path="privacy" element={<Privacy />} />
+            <Route path="help" element={<Help />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Route>
         </Routes>
