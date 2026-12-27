@@ -10,7 +10,16 @@ export interface Club {
 export interface ClubSummary extends Club {
   memberCount: number;
   linkCount: number;
+  /** Someone else has been an officer, so the club's links stay with it (see EVER_SHARED). */
+  shared: boolean;
 }
+
+/**
+ * SQL for "someone other than its founder has joined this club". Used invites are kept, so this
+ * stays true after they leave: removing everyone else doesn't let the last officer take the links.
+ */
+export const EVER_SHARED = (clubId: string) =>
+  `EXISTS (SELECT 1 FROM club_invites WHERE club_id = ${clubId} AND used_at IS NOT NULL)`;
 
 export interface ClubDetail extends Club {
   members: { id: string; displayName: string; joinedAt: Date }[];
@@ -45,7 +54,8 @@ export async function listClubs(pool: Pool, userId: string): Promise<ClubSummary
   const { rows } = await pool.query<ClubSummary>(
     `SELECT c.id, c.slug, c.name,
             (SELECT count(*)::int FROM club_members m WHERE m.club_id = c.id) AS "memberCount",
-            (SELECT count(*)::int FROM urls u WHERE u.club_id = c.id) AS "linkCount"
+            (SELECT count(*)::int FROM urls u WHERE u.club_id = c.id) AS "linkCount",
+            ${EVER_SHARED("c.id")} AS shared
      FROM clubs c JOIN club_members me ON me.club_id = c.id AND me.user_id = $1
      ORDER BY lower(c.name), c.slug`,
     [userId],
@@ -226,13 +236,15 @@ export type RemoveResult = "removed" | "not-found" | "last-member";
 
 /**
  * Takes someone off a club (or lets them leave). The last officer can't leave, so the club's
- * links always have someone looking after them. Unused invites they made are cancelled, so they
- * can't use one to come back.
+ * links always have someone looking after them. So that they can't come back, leaving cancels the
+ * unused invites they made, and being removed cancels all the club's unused invites: they may
+ * have seen another officer's, in a group chat for example.
  */
 export async function removeMember(
   pool: Pool,
   clubId: string,
   memberId: string,
+  removedBy: string,
 ): Promise<RemoveResult> {
   const client = await pool.connect();
   try {
@@ -254,8 +266,9 @@ export async function removeMember(
         memberId,
       ]);
       await client.query(
-        "DELETE FROM club_invites WHERE club_id = $1 AND created_by = $2 AND used_at IS NULL",
-        [clubId, memberId],
+        `DELETE FROM club_invites
+         WHERE club_id = $1 AND used_at IS NULL AND (created_by = $2 OR $2 <> $3::uuid)`,
+        [clubId, memberId, removedBy],
       );
     }
     await client.query(result === "removed" ? "COMMIT" : "ROLLBACK");

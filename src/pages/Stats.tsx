@@ -116,9 +116,9 @@ function DetailsCard({
   };
 
   const club = clubs.find((c) => c.id === clubId);
-  // A club with other officers keeps its links, so there's nothing to choose.
+  // A club others have joined keeps its links, so there's nothing to choose.
   const current = clubs.find((c) => c.id === url.clubId);
-  const staysWithClub = Boolean(url.clubId) && current?.memberCount !== 1;
+  const staysWithClub = Boolean(url.clubId) && current?.shared !== false;
 
   return (
     <Card className="p-6">
@@ -172,9 +172,10 @@ function DetailsCard({
               ))}
             </select>
           )}
-          {!staysWithClub && club && club.memberCount > 1 && (
+          {!staysWithClub && club?.shared && (
             <p className="mt-1 text-sm text-gray-600">
-              {club.name} has other officers, so once you save, the link stays with the club.
+              Other officers have joined {club.name}, so once you save, the link stays with the
+              club.
             </p>
           )}
         </div>

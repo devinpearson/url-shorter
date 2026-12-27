@@ -1,4 +1,4 @@
-import type { Pool, PoolClient } from "pg";
+import type { Pool } from "pg";
 
 export interface User {
   id: string;
@@ -14,11 +14,28 @@ export async function findUserById(pool: Pool, id: string): Promise<User | null>
   return rows[0] ?? null;
 }
 
+/** How someone signs in, as far as the login page needs to say it. */
+export type SignInMethod = "google" | "password" | "other";
+
+const methodOf = (auth0Id: string): SignInMethod => {
+  if (auth0Id.startsWith("google-oauth2|")) return "google";
+  return auth0Id.startsWith("auth0|") ? "password" : "other";
+};
+
+/** The confirmed email already has an account, opened by signing in another way. */
+export class UsedOtherSignInError extends Error {
+  constructor(readonly method: SignInMethod) {
+    super("This email's account signs in another way");
+  }
+}
+
 /**
- * Returns the user for this login, creating them the first time. Someone who signs in another
- * way (a password instead of Google) gets the same account if Auth0 has confirmed the email both
- * times. Without that, they get a separate account: an unconfirmed email proves nothing about
- * who is logging in.
+ * Returns the user for this login, creating them the first time. Throws UsedOtherSignInError when
+ * the email is confirmed and already has an account that signs in another way.
+ *
+ * The two are never joined automatically, even though both emails are confirmed: a stranger can
+ * sign up with someone's email and a password of their own, and the owner may confirm the email
+ * without thinking. An owner who is sent to such an account can reset its password by email.
  */
 export async function findOrCreateUser(
   pool: Pool,
@@ -40,7 +57,10 @@ export async function findOrCreateUser(
     await client.query("SELECT pg_advisory_xact_lock(1, hashtext($1))", [auth0Id]);
     if (email) await client.query("SELECT pg_advisory_xact_lock(2, hashtext($1))", [email]);
 
-    let user = await findByIdentity(client, auth0Id);
+    const known = await client.query<User>(`SELECT ${COLUMNS} FROM users WHERE auth0_id = $1`, [
+      auth0Id,
+    ]);
+    let user = known.rows[0];
     if (user && verified && user.email === email) {
       // Confirmed since the last login. Skipped if another account already has this email.
       await client.query(
@@ -50,20 +70,14 @@ export async function findOrCreateUser(
         [user.id, email],
       );
     }
-    if (!user && verified) {
-      const { rows } = await client.query<User>(
-        `SELECT ${COLUMNS} FROM users WHERE email = $1 AND email_verified`,
-        [email],
-      );
-      user = rows[0];
-      if (user) {
-        await client.query("INSERT INTO user_identities (auth0_id, user_id) VALUES ($1, $2)", [
-          auth0Id,
-          user.id,
-        ]);
-      }
-    }
     if (!user) {
+      if (verified) {
+        const { rows } = await client.query<User>(
+          `SELECT ${COLUMNS} FROM users WHERE email = $1 AND email_verified`,
+          [email],
+        );
+        if (rows[0]) throw new UsedOtherSignInError(methodOf(rows[0].auth0Id));
+      }
       const { rows } = await client.query<User>(
         `INSERT INTO users (auth0_id, display_name, email, email_verified)
          VALUES ($1, $2, $3, $4) RETURNING ${COLUMNS}`,
@@ -79,13 +93,4 @@ export async function findOrCreateUser(
   } finally {
     client.release();
   }
-}
-
-async function findByIdentity(client: PoolClient, auth0Id: string): Promise<User | undefined> {
-  const { rows } = await client.query<User>(
-    `SELECT ${COLUMNS} FROM users
-     WHERE auth0_id = $1 OR id = (SELECT user_id FROM user_identities WHERE auth0_id = $1)`,
-    [auth0Id],
-  );
-  return rows[0];
 }

@@ -19,6 +19,7 @@ const club = {
   name: "Sunrise Speakers",
   memberCount: 2,
   linkCount: 1,
+  shared: true,
 };
 const links = [
   {

@@ -1,4 +1,5 @@
 import type { Pool } from "pg";
+import { EVER_SHARED } from "./clubs";
 
 export interface ShortUrl {
   id: string;
@@ -131,7 +132,7 @@ export type UpdateResult =
 /**
  * Changes a link the user can manage, keeping the old destination in the history. Moving a
  * link to a club needs membership of that club; making it personal makes the user its owner.
- * A link can only leave a club that has no other officers, so nobody can take it from them.
+ * A link can only leave a club nobody else has ever joined, so nobody can take it from the club.
  */
 export async function updateLink(
   pool: Pool,
@@ -170,11 +171,11 @@ export async function updateLink(
     if (old.clubId && changes.clubId !== undefined && changes.clubId !== old.clubId) {
       // Lock the club so nobody joins while it's checked.
       await client.query("SELECT 1 FROM clubs WHERE id = $1 FOR UPDATE", [old.clubId]);
-      const others = await client.query(
-        "SELECT 1 FROM club_members WHERE club_id = $1 AND user_id <> $2",
-        [old.clubId, userId],
+      const { rows: club } = await client.query<{ shared: boolean }>(
+        `SELECT ${EVER_SHARED("$1")} AS shared`,
+        [old.clubId],
       );
-      if (others.rowCount !== 0) {
+      if (club[0].shared) {
         await client.query("ROLLBACK");
         return { ok: false, reason: "stays-with-club" };
       }

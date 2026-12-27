@@ -47,17 +47,8 @@ END $$;
 CREATE TRIGGER urls_retire_name AFTER DELETE ON urls
   FOR EACH ROW EXECUTE FUNCTION retire_name();
 
--- One person can sign in more than one way (Google one day, a password the next). Extra ways in
--- are kept here; users.auth0_id stays the first one. Accounts are only joined when both have a
--- confirmed email, so nobody gets into an account by typing its email address.
-CREATE TABLE user_identities (
-  auth0_id   text PRIMARY KEY,
-  user_id    uuid NOT NULL REFERENCES users (id) ON DELETE CASCADE,
-  created_at timestamptz NOT NULL DEFAULT now()
-);
-
-CREATE INDEX user_identities_user_id_idx ON user_identities (user_id);
-
+-- Whether Auth0 has confirmed the email. A confirmed email belongs to one account; an unconfirmed
+-- one proves nothing, so it can't stop its real owner from opening an account.
 ALTER TABLE users ADD COLUMN email_verified boolean NOT NULL DEFAULT false;
 -- Google confirms its accounts' emails. Others are marked the next time they log in.
 UPDATE users SET email_verified = true

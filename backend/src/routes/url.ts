@@ -49,7 +49,7 @@ function parseHttpUrl(value: unknown): string | null {
 const BAD_URL = { message: "Please enter a valid http:// or https:// URL." };
 const NOT_A_MEMBER = { message: "You're not an officer of that club." };
 const STAYS_WITH_CLUB = {
-  message: "This link stays with the club, because the club has other officers.",
+  message: "This link stays with the club, because other officers have joined it.",
 };
 const NAME_RETIRED = {
   message:

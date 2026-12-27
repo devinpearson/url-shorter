@@ -1,6 +1,7 @@
-import { describe, expect, it } from "vitest";
+import Auth0Strategy from "passport-auth0";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { findInactiveUrls } from "../../backend/src/db/urls";
-import { findOrCreateUser } from "../../backend/src/db/users";
+import { findOrCreateUser, UsedOtherSignInError } from "../../backend/src/db/users";
 import { setupApi } from "./helpers";
 
 const { api, db, loggedIn } = setupApi();
@@ -58,8 +59,20 @@ describe("a removed officer", () => {
 
     await grace.post(`/api/invites/${graces}/accept`).expect(404);
     await grace.post("/api/clubs/sunrise/invites").expect(404);
-    // Another officer's invite still works.
-    await (await officer("Linus")).post(`/api/invites/${adas}/accept`).expect(200);
+    // Nor with another officer's, which they may have seen.
+    await grace.post(`/api/invites/${adas}/accept`).expect(404);
+    await grace.post(`/api/invites/${await invite(ada)}/accept`).expect(200);
+  });
+});
+
+describe("an officer who leaves", () => {
+  it("leaves other officers' invites working, but not their own", async () => {
+    const { ada, grace } = await sharedClub();
+    const [adas, graces] = [await invite(ada), await invite(grace)];
+    await ada.delete(`/api/clubs/sunrise/members/${await idOf(ada)}`).expect(200);
+    const linus = await officer("Linus");
+    await linus.post(`/api/invites/${adas}/accept`).expect(404);
+    await linus.post(`/api/invites/${graces}/accept`).expect(200);
   });
 });
 
@@ -74,10 +87,14 @@ describe("a club with several officers", () => {
     // Saving other details along with the same club is fine.
     await grace.patch("/api/urls/sunrise-zoom").send({ clubId, title: "Zoom" }).expect(200);
 
+    // Nor by removing everyone else first.
+    await grace.delete(`/api/clubs/sunrise/members/${await idOf(ada)}`).expect(200);
+    await grace.patch("/api/urls/sunrise-zoom").send({ clubId: null }).expect(403);
+
     // Nor by deleting it and making it again for themselves.
     await grace.delete("/api/urls/sunrise-zoom").expect(200);
     await make(grace, "sunrise-zoom").expect(409);
-    await make(ada, "sunrise-zoom", clubId).expect(201);
+    await make(grace, "sunrise-zoom", clubId).expect(201);
   });
 });
 
@@ -143,29 +160,49 @@ describe("signing in another way with the same email", () => {
   const google = { auth0Id: "google-oauth2|1", displayName: "Ada", email, emailVerified: true };
   const password = { auth0Id: "auth0|2", displayName: "Ada", email, emailVerified: true };
 
-  it("opens the same account when both emails are confirmed, every time", async () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("says which way was used before, instead of failing or joining the accounts", async () => {
     const first = await findOrCreateUser(db(), google);
-    expect((await findOrCreateUser(db(), password)).id).toBe(first.id);
-    expect((await findOrCreateUser(db(), password)).id).toBe(first.id);
+    await expect(findOrCreateUser(db(), password)).rejects.toEqual(
+      new UsedOtherSignInError("google"),
+    );
     expect((await findOrCreateUser(db(), google)).id).toBe(first.id);
   });
 
-  it("never opens an account with an unconfirmed email, but doesn't fail either", async () => {
-    const first = await findOrCreateUser(db(), google);
+  it("never lets a stranger's password login into an account, even if its email is confirmed", async () => {
+    // The stranger signs up first; Ada confirms the email by mistake; then she uses Google.
     const stranger = await findOrCreateUser(db(), { ...password, emailVerified: false });
-    expect(stranger.id).not.toBe(first.id);
-    expect((await findOrCreateUser(db(), google)).id).toBe(first.id);
+    await findOrCreateUser(db(), password);
+    await expect(findOrCreateUser(db(), google)).rejects.toMatchObject({ method: "password" });
+    expect((await findOrCreateUser(db(), password)).id).toBe(stranger.id);
   });
 
-  it("doesn't put someone in an account a stranger opened with their email", async () => {
+  it("doesn't let an unconfirmed email keep its real owner out", async () => {
     const stranger = await findOrCreateUser(db(), { ...password, emailVerified: false });
     const ada = await findOrCreateUser(db(), google);
     expect(ada.id).not.toBe(stranger.id);
+    // Confirming later doesn't take the email from her account.
+    expect((await findOrCreateUser(db(), password)).id).toBe(stranger.id);
+    expect((await findOrCreateUser(db(), google)).id).toBe(ada.id);
   });
 
-  it("joins up once an older account's email has been confirmed", async () => {
-    const first = await findOrCreateUser(db(), { ...password, emailVerified: false });
-    await findOrCreateUser(db(), password);
-    expect((await findOrCreateUser(db(), google)).id).toBe(first.id);
+  it("goes back to the login page with the reason, logged out", async () => {
+    vi.spyOn(Auth0Strategy.prototype, "authenticate").mockImplementation(function (
+      this: Auth0Strategy,
+    ) {
+      (this as unknown as { fail(info: object): void }).fail({ used: "google" });
+    });
+    const res = await api().get("/api/auth/callback?code=x").expect(302);
+    expect(res.headers.location).toMatch(/\/login\?used=google$/);
+    expect(res.headers["set-cookie"]).toBeUndefined();
+  });
+
+  it("asks Auth0 to offer the choice again", async () => {
+    const res = await api().get("/api/auth/login/choose").expect(302);
+    expect(res.headers.location).toMatch(/prompt=login/);
+    expect((await api().get("/api/auth/login").expect(302)).headers.location).not.toMatch(/prompt/);
   });
 });

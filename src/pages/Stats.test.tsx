@@ -100,6 +100,7 @@ describe("link page", () => {
         name: "Sunrise Speakers",
         memberCount: 2,
         linkCount: 0,
+        shared: true,
       },
     ]);
     vi.mocked(api.updateLink).mockResolvedValue({
@@ -126,7 +127,14 @@ describe("link page", () => {
   });
 
   it("says a shared club's link stays with the club, instead of offering to move it", async () => {
-    const club = { id: "c1", slug: "sunrise", name: "Sunrise", memberCount: 2, linkCount: 1 };
+    const club = {
+      id: "c1",
+      slug: "sunrise",
+      name: "Sunrise",
+      memberCount: 1,
+      linkCount: 1,
+      shared: true,
+    };
     vi.mocked(api.fetchLink).mockResolvedValue({ ...link(), clubId: "c1" });
     vi.mocked(api.fetchClubs).mockResolvedValue([club]);
     renderStats();
@@ -134,8 +142,15 @@ describe("link page", () => {
     expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
   });
 
-  it("lets a club's only officer take a link back", async () => {
-    const club = { id: "c1", slug: "sunrise", name: "Sunrise", memberCount: 1, linkCount: 1 };
+  it("lets the founder take a link back while nobody else has joined", async () => {
+    const club = {
+      id: "c1",
+      slug: "sunrise",
+      name: "Sunrise",
+      memberCount: 1,
+      linkCount: 1,
+      shared: false,
+    };
     vi.mocked(api.fetchLink).mockResolvedValue({ ...link(), clubId: "c1" });
     vi.mocked(api.fetchClubs).mockResolvedValue([club]);
     renderStats();
