@@ -42,7 +42,9 @@ beforeEach(() => {
 
 describe("your clubs", () => {
   it("lists your clubs", async () => {
-    vi.mocked(api.fetchClubs).mockResolvedValue([{ ...sunrise, memberCount: 2, linkCount: 1 }]);
+    vi.mocked(api.fetchClubs).mockResolvedValue([
+      { ...sunrise, memberCount: 2, linkCount: 1, shared: true },
+    ]);
     renderPage(<Clubs />);
     expect(await screen.findByText("Sunrise Speakers")).toBeInTheDocument();
     expect(screen.getByText("2 officers · 1 link")).toBeInTheDocument();

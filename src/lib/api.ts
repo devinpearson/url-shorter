@@ -93,6 +93,8 @@ export interface Club {
 export interface ClubSummary extends Club {
   memberCount: number;
   linkCount: number;
+  /** Someone else has been an officer, so the club's links can't be moved out of it. */
+  shared: boolean;
 }
 
 export interface ClubDetail extends Club {
@@ -210,14 +212,17 @@ function storage(): Storage | null {
   }
 }
 
-/** Sends the browser to Auth0. The backend always returns to `/`, which then routes on. */
-export function startLogin(returnTo = "/dashboard") {
+/**
+ * Sends the browser to Auth0. The backend always returns to `/`, which then routes on. With
+ * `choose`, Auth0 asks how to sign in even if it remembers someone.
+ */
+export function startLogin(returnTo = "/dashboard", { choose = false } = {}) {
   try {
     storage()?.setItem(RETURN_TO_KEY, returnTo);
   } catch {
     /* storage blocked: the user lands on the home page instead */
   }
-  window.location.href = `${API_BASE}/api/auth/login`;
+  window.location.href = `${API_BASE}/api/auth/login${choose ? "/choose" : ""}`;
 }
 
 export function takeReturnTo(): string | null {

@@ -83,5 +83,22 @@ Every click updates the link's `clicks` count and `last_clicked_at`, and adds a 
 the time (nothing about who clicked). `npm run links:inactive -- 365` lists links with no clicks for 365
 days, the candidates for releasing their names; it only reports.
 
+Link previews (WhatsApp, Facebook and similar), search engines and `HEAD` requests get the redirect but
+aren't counted. The list is in `backend/src/previewBots.ts`.
+
+### Who keeps a link
+
+- A club's links stay with the club. They can only be moved out while nobody but its
+  founder has ever joined.
+- Deleting a user (`DELETE FROM users`) deletes their personal links and unused invites, and keeps the club
+  links they made. A club whose only officer is deleted is left with nobody to manage it, so give it another
+  officer first. Their contact messages keep the name and email, and are deleted separately.
+- A deleted link's name goes into `retired_names`, and only the person or club that had it can use it
+  again. To release a name for anyone, delete its row.
+- Each account signs in one way. Someone who tries another way with the same confirmed email is told which
+  way they used before. Accounts are never joined by email: a stranger can sign up with someone's email and
+  a password of their own. Once that has happened, each login ends the account's other sessions
+  (`users.one_session`).
+
 The site must be served over HTTPS: in production the login cookie is only sent over HTTPS, and nginx
 passes `X-Forwarded-Proto`.

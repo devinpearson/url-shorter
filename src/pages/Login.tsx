@@ -4,11 +4,23 @@ import { Button } from "../components/ui/button";
 import { startLogin } from "../lib/api";
 import { useAuth } from "../lib/auth";
 
+/** Why a login was turned away, from /login?used=…: this email signs in another way. */
+const USED_BEFORE: Record<string, string> = {
+  google:
+    "You already have an account with this email. Last time you used Google, so choose Google.",
+  password:
+    "You already have an account with this email. Last time you used an email and password, so type those in. If you don't know the password, choose the option to reset it.",
+  other:
+    "You already have an account with this email. Please sign in the same way as you did last time.",
+};
+
 export default function Login() {
   const { user } = useAuth();
   const [params] = useSearchParams();
   const next = params.get("next");
   const returnTo = next?.startsWith("/") && !next.startsWith("//") ? next : "/dashboard";
+
+  const used = USED_BEFORE[params.get("used") ?? ""];
 
   if (user) return <Navigate to={returnTo} replace />;
 
@@ -28,8 +40,18 @@ export default function Login() {
           </p>
         </div>
 
+        {used && (
+          <p role="alert" className="rounded-md bg-amber-50 p-3 text-sm text-amber-900">
+            {used} Can&apos;t get in that way any more?{" "}
+            <Link to="/contact" className="underline">
+              Contact us
+            </Link>
+            .
+          </p>
+        )}
+
         <Button
-          onClick={() => startLogin(returnTo)}
+          onClick={() => startLogin(returnTo, { choose: Boolean(used) })}
           className="h-12 w-full font-medium"
           disabled={user === undefined}
         >

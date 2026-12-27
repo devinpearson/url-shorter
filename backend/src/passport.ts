@@ -1,7 +1,7 @@
 import { Passport } from "passport";
 import { Strategy as Auth0Strategy } from "passport-auth0";
 import type { Pool } from "pg";
-import { findOrCreateUser, findUserById } from "./db/users";
+import { findOrCreateUser, findUserById, UsedOtherSignInError } from "./db/users";
 
 /**
  * A Passport instance for one app: Auth0 login, with users stored in Postgres and only
@@ -37,9 +37,13 @@ export function createPassport(pool: Pool) {
             auth0Id: profile.id,
             displayName: profile.displayName,
             email: profile.emails?.[0]?.value,
+            // Only in the raw profile; anything but a plain true counts as unconfirmed.
+            emailVerified: profile._json?.email_verified === true,
           });
           done(null, user);
         } catch (err) {
+          // Not a fault: the login page says how they signed in before (see routes/auth.ts).
+          if (err instanceof UsedOtherSignInError) return done(null, false, { used: err.method });
           done(err as Error);
         }
       },

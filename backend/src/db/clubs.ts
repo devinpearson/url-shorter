@@ -10,7 +10,17 @@ export interface Club {
 export interface ClubSummary extends Club {
   memberCount: number;
   linkCount: number;
+  /** Someone else has been an officer, so the club's links stay with it (see EVER_SHARED). */
+  shared: boolean;
 }
+
+/**
+ * SQL for "someone other than its founder has joined this club". Used invites are kept, so this
+ * stays true after they leave: removing everyone else doesn't let the last officer take the links.
+ */
+export const EVER_SHARED = (clubId: string) =>
+  `(EXISTS (SELECT 1 FROM club_invites WHERE club_id = ${clubId} AND used_at IS NOT NULL)
+    OR (SELECT count(*) FROM club_members WHERE club_id = ${clubId}) > 1)`;
 
 export interface ClubDetail extends Club {
   members: { id: string; displayName: string; joinedAt: Date }[];
@@ -45,7 +55,8 @@ export async function listClubs(pool: Pool, userId: string): Promise<ClubSummary
   const { rows } = await pool.query<ClubSummary>(
     `SELECT c.id, c.slug, c.name,
             (SELECT count(*)::int FROM club_members m WHERE m.club_id = c.id) AS "memberCount",
-            (SELECT count(*)::int FROM urls u WHERE u.club_id = c.id) AS "linkCount"
+            (SELECT count(*)::int FROM urls u WHERE u.club_id = c.id) AS "linkCount",
+            ${EVER_SHARED("c.id")} AS shared
      FROM clubs c JOIN club_members me ON me.club_id = c.id AND me.user_id = $1
      ORDER BY lower(c.name), c.slug`,
     [userId],
@@ -98,17 +109,31 @@ export async function renameClub(pool: Pool, clubId: string, name: string) {
 
 /**
  * A new single-use invite link token. Only its hash is stored, so the link can be shown once,
- * when it's made.
+ * when it's made. Returns null if the user is no longer one of the club's officers.
  */
 export async function createInvite(pool: Pool, input: { clubId: string; userId: string }) {
   const token = randomBytes(18).toString("base64url");
-  const { rows } = await pool.query<{ id: string; expiresAt: Date }>(
-    `INSERT INTO club_invites (club_id, token_hash, created_by, expires_at)
-     VALUES ($1, $2, $3, now() + make_interval(days => $4))
-     RETURNING id, expires_at AS "expiresAt"`,
-    [input.clubId, hashToken(token), input.userId, INVITE_DAYS],
-  );
-  return { token, ...rows[0] };
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    // Lock the club first, as removeMember does. It cancels the invites of whoever it removes, so
+    // an invite is either made before that and cancelled, or refused here.
+    await client.query("SELECT 1 FROM clubs WHERE id = $1 FOR KEY SHARE", [input.clubId]);
+    const { rows } = await client.query<{ id: string; expiresAt: Date }>(
+      `INSERT INTO club_invites (club_id, token_hash, created_by, expires_at)
+       SELECT club_id, $2, user_id, now() + make_interval(days => $4)
+       FROM club_members WHERE club_id = $1 AND user_id = $3
+       RETURNING id, expires_at AS "expiresAt"`,
+      [input.clubId, hashToken(token), input.userId, INVITE_DAYS],
+    );
+    await client.query("COMMIT");
+    return rows[0] ? { token, ...rows[0] } : null;
+  } catch (err) {
+    await client.query("ROLLBACK").catch(() => {});
+    throw err;
+  } finally {
+    client.release();
+  }
 }
 
 /** Returns false when there's no such unused invite for the club. */
@@ -212,12 +237,15 @@ export type RemoveResult = "removed" | "not-found" | "last-member";
 
 /**
  * Takes someone off a club (or lets them leave). The last officer can't leave, so the club's
- * links always have someone looking after them.
+ * links always have someone looking after them. So that they can't come back, leaving cancels the
+ * unused invites they made, and being removed cancels all the club's unused invites: they may
+ * have seen another officer's, in a group chat for example.
  */
 export async function removeMember(
   pool: Pool,
   clubId: string,
   memberId: string,
+  removedBy: string,
 ): Promise<RemoveResult> {
   const client = await pool.connect();
   try {
@@ -238,6 +266,11 @@ export async function removeMember(
         clubId,
         memberId,
       ]);
+      await client.query(
+        `DELETE FROM club_invites
+         WHERE club_id = $1 AND used_at IS NULL AND (created_by = $2 OR $2 <> $3::uuid)`,
+        [clubId, memberId, removedBy],
+      );
     }
     await client.query(result === "removed" ? "COMMIT" : "ROLLBACK");
     return result;

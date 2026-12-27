@@ -134,7 +134,12 @@ export function clubsRouter(pool: Pool) {
     asyncHandler(async (req, res) => {
       const club = await memberClub(pool, req, res);
       if (!club) return;
-      res.status(201).json(await createInvite(pool, { clubId: club.id, userId: userId(req) }));
+      const invite = await createInvite(pool, { clubId: club.id, userId: userId(req) });
+      if (!invite) {
+        res.status(404).json(NOT_FOUND);
+        return;
+      }
+      res.status(201).json(invite);
     }),
   );
 
@@ -163,7 +168,7 @@ export function clubsRouter(pool: Pool) {
       const club = await memberClub(pool, req, res);
       if (!club) return;
       const result = isUuid(req.params.userId)
-        ? await removeMember(pool, club.id, req.params.userId)
+        ? await removeMember(pool, club.id, req.params.userId, userId(req))
         : "not-found";
       if (result === "not-found") {
         res.status(404).json(NOT_FOUND);

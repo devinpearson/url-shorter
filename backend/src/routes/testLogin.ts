@@ -1,6 +1,7 @@
 import { Router } from "express";
 import type { Pool } from "pg";
 import { findOrCreateUser } from "../db/users";
+import { logIn } from "../logIn";
 
 /**
  * Test-only login, mounted by createApp({ enableTestLogin: true }) for the API and
@@ -16,10 +17,10 @@ export function testLoginRouter(pool: Pool) {
         auth0Id: str(req.body?.id) ?? "test|officer",
         displayName: str(req.body?.displayName) ?? "Test Officer",
         email: str(req.body?.email),
+        emailVerified: req.body?.emailVerified === true,
       });
 
-      req.login(user, (err) => {
-        if (err) return next(err);
+      logIn(pool, req, user, next, () => {
         res.json({ id: user.id, displayName: user.displayName, email: user.email });
       });
     } catch (err) {

@@ -116,6 +116,9 @@ function DetailsCard({
   };
 
   const club = clubs.find((c) => c.id === clubId);
+  // A club others have joined keeps its links, so there's nothing to choose.
+  const current = clubs.find((c) => c.id === url.clubId);
+  const staysWithClub = Boolean(url.clubId) && current?.shared !== false;
 
   return (
     <Card className="p-6">
@@ -135,10 +138,18 @@ function DetailsCard({
           />
         </div>
         <div>
-          <label htmlFor="club" className="text-sm font-medium text-gray-700">
+          <label
+            htmlFor={staysWithClub ? undefined : "club"}
+            className="text-sm font-medium text-gray-700"
+          >
             Who looks after it
           </label>
-          {clubs.length === 0 && !url.clubId ? (
+          {staysWithClub ? (
+            <p className="mt-1 text-sm text-gray-600">
+              All the officers of {current?.name ?? "your club"}. The link stays with the club, so
+              nobody can take it with them.
+            </p>
+          ) : clubs.length === 0 && !url.clubId ? (
             <p className="mt-1 text-sm text-gray-600">
               Just you.{" "}
               <Link to="/clubs" className="text-primary hover:underline">
@@ -160,6 +171,12 @@ function DetailsCard({
                 </option>
               ))}
             </select>
+          )}
+          {!staysWithClub && club?.shared && (
+            <p className="mt-1 text-sm text-gray-600">
+              Other officers have joined {club.name}, so once you save, the link stays with the
+              club.
+            </p>
           )}
         </div>
         {clubId && (

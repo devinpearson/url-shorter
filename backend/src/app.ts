@@ -9,6 +9,7 @@ import { isAppPagePath } from "./appPages";
 import { findDestination, recordClick } from "./db/urls";
 import { escapeHtml, simplePage } from "./html";
 import { createPassport } from "./passport";
+import { isPreviewBot } from "./previewBots";
 import { authRouter } from "./routes/auth";
 import { clubsRouter, invitesRouter } from "./routes/clubs";
 import { contactRouter } from "./routes/contact";
@@ -93,7 +94,7 @@ export function createApp(options: AppOptions) {
     }
   });
 
-  app.use("/api/auth", authRouter(passport));
+  app.use("/api/auth", authRouter(passport, pool));
   app.use("/api/urls", urlRouter(pool));
   app.use("/api/clubs", clubsRouter(pool));
   app.use("/api/invites", invitesRouter(pool));
@@ -139,7 +140,12 @@ export function createApp(options: AppOptions) {
       // Names are stored lowercase, so /Club-Roles and /club-roles are the same link.
       // QR codes add ?src=qr, so scans can be told apart from typed and clicked links.
       const source = req.query.src === "qr" ? "qr" : "link";
-      const originalUrl = await recordClick(pool, normalizeShortName(req.params.shortId), source);
+      const name = normalizeShortName(req.params.shortId);
+      // Express also answers HEAD requests here: link checkers, not people.
+      const isPerson = req.method === "GET" && !isPreviewBot(req.get("user-agent"));
+      const originalUrl = isPerson
+        ? await recordClick(pool, name, source)
+        : await findDestination(pool, name);
       if (originalUrl) {
         res.redirect(originalUrl);
         return;

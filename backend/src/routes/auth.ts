@@ -1,22 +1,38 @@
 import { Router } from "express";
+import type { AuthenticateCallback, AuthenticateOptions } from "passport";
+import type { Pool } from "pg";
+import type { SignInMethod, User } from "../db/users";
+import { logIn } from "../logIn";
 import type { createPassport } from "../passport";
 
 const frontendUrl = (path = "/") => `${process.env.ORIGIN ?? ""}${path}`;
 
-export function authRouter(passport: ReturnType<typeof createPassport>) {
+export function authRouter(passport: ReturnType<typeof createPassport>, pool: Pool) {
   const router = Router();
 
   // Start Auth0 login
-  router.get("/login", passport.authenticate("auth0", { scope: "openid profile email" }));
+  const scope = "openid profile email";
+  router.get("/login", passport.authenticate("auth0", { scope }));
+  // The same, but always asking how to sign in. Without this, Auth0 remembers the last way and
+  // goes straight through with it.
+  router.get(
+    "/login/choose",
+    passport.authenticate("auth0", { scope, prompt: "login" } as AuthenticateOptions),
+  );
 
   // Auth0 callback
-  router.get(
-    "/callback",
-    passport.authenticate("auth0", { failureRedirect: frontendUrl("/login") }),
-    (_req, res) => {
-      res.redirect(frontendUrl("/")); // Redirect to frontend after login
-    },
-  );
+  router.get("/callback", (req, res, next) => {
+    const finish: AuthenticateCallback = (err, user, info) => {
+      if (err) return next(err);
+      if (!user) {
+        // Cancelled, or an account that signs in another way: "google", "password" or "other".
+        const used = (info as { used?: SignInMethod } | undefined)?.used;
+        return res.redirect(frontendUrl(used ? `/login?used=${used}` : "/login"));
+      }
+      logIn(pool, req, user as User, next, () => res.redirect(frontendUrl("/")));
+    };
+    passport.authenticate("auth0", finish)(req, res, next);
+  });
 
   // Logout
   router.get("/logout", (req, res, next) => {
