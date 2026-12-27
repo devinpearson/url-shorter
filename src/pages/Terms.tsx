@@ -74,21 +74,10 @@ export default function Terms() {
         </p>
       </LegalSection>
 
-      <LegalSection title="5. What we store">
+      <LegalSection title="5. Your information">
         <p>
-          When you log in we store your name and email address from the sign-in provider. For each
-          short link we store its name, the address it points to, when it was created, and the time
-          of each click. We don&apos;t record who opened a link.
-        </p>
-        <p>
-          A cookie keeps you logged in; it isn&apos;t used for advertising or tracking. Messages
-          sent through the contact form, with the name and email address you give, are kept so they
-          can be answered. Your information isn&apos;t sold or shared, except with the services
-          needed to run the site (hosting, database, sign-in and email).
-        </p>
-        <p>
-          To have your account and links deleted, use the <Link to="/contact">contact form</Link>.
-          Links that belong to a club stay with the club.
+          The <Link to="/privacy">Privacy page</Link> says what we keep about you and about people
+          who open short links, how long we keep it, and how to have it deleted.
         </p>
       </LegalSection>
 

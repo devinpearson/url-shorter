@@ -75,22 +75,51 @@ describe("dashboard", () => {
       clubId: "c1",
     });
     const { user } = renderPage(<Dashboard />, { route: "/dashboard?club=sunrise-speakers" });
-    expect(await screen.findByLabelText("For")).toHaveValue("c1");
+    expect(await screen.findByLabelText("Who is this link for?")).toHaveValue("c1");
     await user.type(screen.getByLabelText("Paste your long link"), "https://zoom.us/j/9");
     await user.click(screen.getByRole("button", { name: "Shorten" }));
     expect(api.createShortUrl).toHaveBeenCalledWith(expect.objectContaining({ clubId: "c1" }));
 
-    await user.selectOptions(screen.getByLabelText("For"), "Just me");
+    await user.selectOptions(screen.getByLabelText("Who is this link for?"), "Just me");
     await user.type(screen.getByLabelText("Paste your long link"), "https://zoom.us/j/10");
     await user.click(screen.getByRole("button", { name: "Shorten" }));
     expect(api.createShortUrl).toHaveBeenLastCalledWith(expect.objectContaining({ clubId: "" }));
+  });
+
+  it("makes links for the officer's club unless they say otherwise", async () => {
+    renderPage(<Dashboard />);
+    expect(await screen.findByLabelText("Who is this link for?")).toHaveValue("c1");
+  });
+
+  it("asks an officer of several clubs to choose", async () => {
+    vi.mocked(api.createShortUrl).mockReset();
+    vi.mocked(api.fetchClubs).mockResolvedValue([club, { ...club, id: "c2", name: "Dusk" }]);
+    const { user } = renderPage(<Dashboard />);
+    const owner = await screen.findByLabelText("Who is this link for?");
+    await user.type(screen.getByLabelText("Paste your long link"), "https://zoom.us/j/9");
+    await user.click(screen.getByRole("button", { name: "Shorten" }));
+    expect(screen.getByRole("alert")).toHaveTextContent("Choose who this link is for");
+    expect(api.createShortUrl).not.toHaveBeenCalled();
+
+    vi.mocked(api.createShortUrl).mockResolvedValue({ ...links[1], id: "9", shortId: "new-one" });
+    await user.selectOptions(owner, "Dusk");
+    await user.click(screen.getByRole("button", { name: "Shorten" }));
+    expect(api.createShortUrl).toHaveBeenCalledWith(expect.objectContaining({ clubId: "c2" }));
+  });
+
+  it("copies a link, and counts one click as one click", async () => {
+    const { user } = renderPage(<Dashboard />);
+    await user.click(await screen.findByRole("button", { name: "Copy visit-us" }));
+    expect(screen.getByText("Copied")).toBeInTheDocument();
+    expect(await navigator.clipboard.readText()).toBe(`${window.location.origin}/visit-us`);
+    expect(screen.getByRole("link", { name: "1 click" })).toBeInTheDocument();
   });
 
   it("hides the club choice for officers without a club", async () => {
     vi.mocked(api.fetchClubs).mockResolvedValue([]);
     renderPage(<Dashboard />);
     await screen.findByText(/\/sunrise-zoom$/);
-    expect(screen.queryByLabelText("For")).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("Who is this link for?")).not.toBeInTheDocument();
   });
 
   it("links each row to its QR code, editing and stats", async () => {

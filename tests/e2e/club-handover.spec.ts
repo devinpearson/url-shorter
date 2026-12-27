@@ -20,7 +20,7 @@ test("a club's links survive the officer who made them handing over", async ({
 
   // Make a link for the club, and list it on the club page.
   await page.goto(`/dashboard?club=${clubSlug}`);
-  await expect(page.getByLabel("For")).toHaveValue(/.+/);
+  await expect(page.getByLabel("Who is this link for?")).toHaveValue(/.+/);
   await page.getByLabel("Paste your long link").fill(destination);
   await page.getByLabel("Short name (optional)").fill(linkName);
   await page.getByRole("button", { name: "Shorten" }).click();

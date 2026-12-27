@@ -9,6 +9,8 @@ export const APP_PAGES = [
   "about",
   "contact",
   "terms",
+  "privacy",
+  "help",
   "stats",
   "clubs",
   "join",

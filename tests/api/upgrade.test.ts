@@ -9,7 +9,7 @@ import { createPool } from "../../backend/src/db/pool";
 
 const MIGRATIONS = path.join(__dirname, "../../backend/migrations");
 
-it("005 upgrades a database that's already in use", async () => {
+it("005 and 006 upgrade a database that's already in use", async () => {
   const before = await mkdtemp(path.join(tmpdir(), "migrations-"));
   for (const file of await readdir(MIGRATIONS))
     if (file < "005") await cp(path.join(MIGRATIONS, file), path.join(before, file));
@@ -22,7 +22,8 @@ it("005 upgrades a database that's already in use", async () => {
     await pool.query(`
       INSERT INTO users (auth0_id, display_name, email) VALUES
         ('google-oauth2|1', 'Ada', 'ada@example.com'), ('auth0|2', 'Grace', 'grace@example.com'),
-        ('google-oauth2|3', 'Linus', NULL);
+        ('google-oauth2|3', 'Linus', NULL), ('auth0|4', 'joan@example.com', 'joan@example.com'),
+        ('google-oauth2|5', 'Meet me @ noon', NULL);
       INSERT INTO clubs (slug, name) VALUES ('sunrise', 'Sunrise');
       INSERT INTO club_members (club_id, user_id)
         SELECT c.id, u.id FROM clubs c, users u WHERE u.display_name = 'Ada';
@@ -33,7 +34,17 @@ it("005 upgrades a database that's already in use", async () => {
         SELECT c.id, u.display_name, u.id, now() + interval '1 day' FROM clubs c, users u
         WHERE u.display_name IN ('Ada', 'Grace');`);
 
-    expect(await migrate(pool)).toEqual(["005_link_safety.sql"]);
+    expect(await migrate(pool)).toEqual(["005_link_safety.sql", "006_no_emails_as_names.sql"]);
+
+    // An email address used as a name is cut short; other names aren't touched.
+    const names = await pool.query("SELECT display_name AS name FROM users ORDER BY auth0_id");
+    expect(names.rows.map((r) => r.name)).toEqual([
+      "Grace",
+      "joan",
+      "Ada",
+      "Linus",
+      "Meet me @ noon",
+    ]);
 
     const users = await pool.query("SELECT display_name FROM users WHERE email_verified");
     expect(users.rows).toEqual([{ display_name: "Ada" }]);

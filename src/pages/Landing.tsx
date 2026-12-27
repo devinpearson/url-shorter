@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import { type FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import { CHOOSE_OWNER, LinkOwnerSelect, useLinkOwner } from "../components/LinkOwner";
 import { QrCode } from "../components/QrCode";
 import { Button } from "../components/ui/button";
 import { Card } from "../components/ui/card";
@@ -62,6 +63,10 @@ export default function Landing() {
   const [error, setError] = useState<string | null>(null);
   const [created, setCreated] = useState<ShortUrl | null>(null);
   const [copied, setCopied] = useState(false);
+  /** Typed before logging in, and waiting for the officer's clubs to load. */
+  const [pending, setPending] = useState<NewShortUrl | null>(null);
+  const [checkOwner, setCheckOwner] = useState(false);
+  const owner = useLinkOwner(user);
   const handledLogin = useRef(false);
   const urlInput = useRef<HTMLInputElement>(null);
 
@@ -69,6 +74,7 @@ export default function Landing() {
     setSubmitting(true);
     setError(null);
     setCreated(null);
+    setCheckOwner(false);
     try {
       setCreated(await createShortUrl(link));
       setOriginalUrl("");
@@ -88,20 +94,29 @@ export default function Landing() {
     if (user === undefined || handledLogin.current) return;
     handledLogin.current = true;
 
-    const pending = takePendingLink();
-    if (user && pending) {
-      takeReturnTo();
-      void create(pending);
-      return;
-    }
-    if (pending) {
-      // Login didn't complete: keep what they typed.
-      setOriginalUrl(pending.originalUrl);
-      setCustomShortId(pending.customShortId ?? "");
+    const typed = takePendingLink();
+    if (typed) {
+      setOriginalUrl(typed.originalUrl);
+      setCustomShortId(typed.customShortId ?? "");
+      if (user) {
+        takeReturnTo();
+        setPending(typed);
+        return;
+      }
+      // Login didn't complete: they can carry on from what they typed.
     }
     const returnTo = takeReturnTo();
     if (user && returnTo && returnTo !== "/") navigate(returnTo, { replace: true });
-  }, [user, navigate, create]);
+  }, [user, navigate]);
+
+  // Make the link they typed before logging in. An officer with a club first says who it's for.
+  const { clubs } = owner;
+  useEffect(() => {
+    if (!pending || !clubs) return;
+    setPending(null);
+    if (clubs.length > 0) setCheckOwner(true);
+    else void create(pending);
+  }, [pending, clubs, create]);
 
   const chosenName = normalizeShortName(customShortId);
   const customIdError = shortNameProblem(chosenName);
@@ -115,7 +130,11 @@ export default function Landing() {
       startLogin("/");
       return;
     }
-    void create(link);
+    if (owner.clubId === null) {
+      setError(CHOOSE_OWNER);
+      return;
+    }
+    void create({ ...link, clubId: owner.clubId || undefined });
   };
 
   const handleCopy = async (text: string) => {
@@ -135,6 +154,7 @@ export default function Landing() {
     urlInput.current?.scrollIntoView({ behavior: "smooth", block: "center" });
   };
 
+  const createdFor = clubs?.find((c) => c.id === created?.clubId);
   const host = window.location.host;
 
   return (
@@ -210,6 +230,14 @@ export default function Landing() {
               </p>
             </div>
 
+            <LinkOwnerSelect {...owner} />
+
+            {checkOwner && !error && (
+              <p role="status" className="bg-accent rounded-md px-4 py-2 text-sm text-gray-900">
+                You&apos;re logged in. Check who this link is for, then shorten it.
+              </p>
+            )}
+
             {error && (
               <div
                 role="alert"
@@ -224,7 +252,11 @@ export default function Landing() {
               size="lg"
               className="w-full gap-2"
               disabled={
-                !originalUrl.trim() || Boolean(customIdError) || submitting || user === undefined
+                !originalUrl.trim() ||
+                Boolean(customIdError) ||
+                submitting ||
+                user === undefined ||
+                (user !== null && !clubs)
               }
             >
               {submitting ? (
@@ -240,6 +272,10 @@ export default function Landing() {
               By shortening a link you agree to the{" "}
               <Link to="/terms" className="text-primary underline">
                 Terms of Use
+              </Link>
+              . First time here?{" "}
+              <Link to="/help" className="text-primary underline">
+                See how it works
               </Link>
               .
             </p>
@@ -276,6 +312,11 @@ export default function Landing() {
                 however they like.
               </p>
               <p className="mt-1 truncate text-sm text-gray-500">→ {created.originalUrl}</p>
+              {createdFor && (
+                <p className="mt-1 text-sm text-gray-600">
+                  It belongs to {createdFor.name}, so all its officers can change it.
+                </p>
+              )}
               <QrCode path={created.shortId} size={136} className="mt-4" />
               <div className="mt-4 flex flex-wrap gap-4 text-sm">
                 <Link to={`/stats/${created.shortId}`} className="text-primary hover:underline">

@@ -77,6 +77,10 @@ case). Those get `index.html`; any other single path segment is a short link. Th
 links from taking those names and tells the Vite dev server what to forward. When you add a page, add it
 to `APP_PAGES` and to `src/main.tsx`.
 
+`src/pages/Privacy.tsx` says what the site keeps and for how long. Change it in the same pull request as
+anything that makes it untrue: a new column about people, another service, or the server's log (30 days)
+and backup (14 days) settings.
+
 ### Click tracking
 
 Every click updates the link's `clicks` count and `last_clicked_at`, and adds a row to `url_clicks` with
@@ -86,13 +90,18 @@ days, the candidates for releasing their names; it only reports.
 Link previews (WhatsApp, Facebook and similar), search engines and `HEAD` requests get the redirect but
 aren't counted. The list is in `backend/src/previewBots.ts`.
 
-### Who keeps a link
+#### Who keeps a link
 
 - A club's links stay with the club. They can only be moved out while nobody but its
   founder has ever joined.
 - Deleting a user (`DELETE FROM users`) deletes their personal links and unused invites, and keeps the club
   links they made. A club whose only officer is deleted is left with nobody to manage it, so give it another
-  officer first. Their contact messages keep the name and email, and are deleted separately.
+  officer first.
+- The Privacy page promises more than that statement does. When someone asks for their account to be deleted:
+  1. Delete their rows in `contact_messages` first, by `user_id` and by email. Deleting the user clears
+     `user_id`.
+  2. Delete the copies in the mailbox that receives them, and in Resend if it still has them.
+  3. Delete the user here, then in the Auth0 dashboard.
 - A deleted link's name goes into `retired_names`, and only the person or club that had it can use it
   again. To release a name for anyone, delete its row.
 - Each account signs in one way. Someone who tries another way with the same confirmed email is told which

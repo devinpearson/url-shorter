@@ -11,6 +11,8 @@ const TITLES: Record<string, string> = {
   "/about": "About – Club Links",
   "/contact": "Contact – Club Links",
   "/terms": "Terms of Use – Club Links",
+  "/privacy": "Privacy – Club Links",
+  "/help": "Help – Club Links",
   "/login": "Log in – Club Links",
 };
 

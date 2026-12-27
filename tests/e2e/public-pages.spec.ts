@@ -15,6 +15,7 @@ test.describe("public pages", () => {
   });
 
   for (const { name, heading } of [
+    { name: "Help", heading: "Help" },
     { name: "About", heading: "About" },
     { name: "Contact", heading: "Contact" },
   ]) {
@@ -30,13 +31,17 @@ test.describe("public pages", () => {
     });
   }
 
-  test("footer links to the terms and the link report form", async ({ page }) => {
+  test("footer links to the terms, privacy page and link report form", async ({ page }) => {
     await page.goto("/");
     const footer = page.getByRole("navigation", { name: "Footer" });
 
     await footer.getByRole("link", { name: "Terms of Use" }).click();
     await expect(page.getByRole("heading", { level: 1, name: "Terms of Use" })).toBeVisible();
     await expect(page.getByText(/not affiliated with, endorsed by/)).toBeVisible();
+
+    await footer.getByRole("link", { name: "Privacy" }).click();
+    await expect(page.getByRole("heading", { level: 1, name: "Privacy" })).toBeVisible();
+    await expect(page.getByText(/deleted after about 30 days/)).toBeVisible();
 
     await footer.getByRole("link", { name: "Report a link" }).click();
     await expect(page.getByRole("radio", { name: "Report a link" })).toBeChecked();

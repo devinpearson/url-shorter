@@ -16,6 +16,12 @@ export async function findUserById(pool: Pool, id: string): Promise<User | null>
   return rows[0] ?? null;
 }
 
+/**
+ * The name others see. Auth0 uses the email address as the name of people who sign up with an email
+ * and password; officers and invited people shouldn't see that, so keep the part before the @.
+ */
+const publicName = (name: string) => (/^[^@\s]+@[^@\s]+$/.test(name) ? name.split("@")[0] : name);
+
 /** How someone signs in, as far as the login page needs to say it. */
 export type SignInMethod = "google" | "password" | "other";
 
@@ -49,7 +55,8 @@ export async function findOrCreateUser(
     emailVerified?: boolean;
   },
 ): Promise<User> {
-  const { auth0Id, displayName } = input;
+  const { auth0Id } = input;
+  const displayName = publicName(input.displayName);
   const email = input.email || null;
   const verified = email !== null && input.emailVerified === true;
 

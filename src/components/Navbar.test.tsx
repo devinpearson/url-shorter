@@ -13,11 +13,11 @@ vi.mock("../lib/api", async (importOriginal) => ({
 beforeEach(() => vi.resetAllMocks());
 
 describe("Navbar", () => {
-  it("links to the dashboard, about and contact pages", async () => {
+  it("links to each main page", async () => {
     vi.mocked(api.fetchCurrentUser).mockResolvedValue(null);
     renderPage(<Navbar />);
     const nav = screen.getByRole("navigation", { name: "Main" });
-    for (const name of ["Dashboard", "About", "Contact"]) {
+    for (const name of ["Dashboard", "Clubs", "Help", "About", "Contact"]) {
       expect(within(nav).getByRole("link", { name })).toBeInTheDocument();
     }
   });

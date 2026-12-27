@@ -1,7 +1,7 @@
 import axios from "axios";
 import { AlertCircle, CheckCircle2, Loader2, Mail, Send } from "lucide-react";
 import { type FormEvent, useEffect, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { Button } from "../components/ui/button";
 import { Card } from "../components/ui/card";
 import { Input } from "../components/ui/input";
@@ -233,6 +233,13 @@ export default function Contact() {
               )}
               {sending ? "Sending…" : "Send message"}
             </Button>
+            <p className="text-center text-sm text-gray-500">
+              What we do with your details is under{" "}
+              <Link to="/privacy" className="text-primary underline">
+                Privacy
+              </Link>
+              .
+            </p>
           </form>
         )}
       </Card>
