@@ -7,7 +7,7 @@ IMAGE="${1:?usage: docker-smoke-test.sh <image>}"
 RUN_ID="club-links-smoke-$$"
 NET="$RUN_ID-net"
 PORT="${SMOKE_PORT:-18090}"
-PG_IMAGE="postgres:16.15-alpine"
+PG_IMAGE="postgres:16.16-alpine"
 
 cleanup() {
   docker rm -f "$RUN_ID-app" "$RUN_ID-db" "$RUN_ID-nodb" >/dev/null 2>&1 || true
