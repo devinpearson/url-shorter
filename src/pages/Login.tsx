@@ -42,7 +42,11 @@ export default function Login() {
 
         {used && (
           <p role="alert" className="rounded-md bg-amber-50 p-3 text-sm text-amber-900">
-            {used}
+            {used} Can&apos;t get in that way any more?{" "}
+            <Link to="/contact" className="underline">
+              Contact us
+            </Link>
+            .
           </p>
         )}
 

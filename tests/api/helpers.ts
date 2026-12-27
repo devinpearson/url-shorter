@@ -37,7 +37,9 @@ export function setupApi(options: { staticDir?: string } = {}) {
   return {
     api: () => request(app),
     db: () => pg.pool,
-    async loggedIn(user: { id?: string; displayName?: string; email?: string } = {}) {
+    async loggedIn(
+      user: { id?: string; displayName?: string; email?: string; emailVerified?: boolean } = {},
+    ) {
       const agent = request.agent(app);
       await agent.post("/api/test/login").send(user).expect(200);
       return agent;

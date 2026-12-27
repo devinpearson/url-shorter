@@ -50,6 +50,9 @@ CREATE TRIGGER urls_retire_name AFTER DELETE ON urls
 -- Whether Auth0 has confirmed the email. A confirmed email belongs to one account; an unconfirmed
 -- one proves nothing, so it can't stop its real owner from opening an account.
 ALTER TABLE users ADD COLUMN email_verified boolean NOT NULL DEFAULT false;
+-- Set once someone else's way of signing in has claimed the same confirmed email. From then on each
+-- login ends the account's other sessions, so an owner who resets the password is alone in it.
+ALTER TABLE users ADD COLUMN one_session boolean NOT NULL DEFAULT false;
 -- Google confirms its accounts' emails. Others are marked the next time they log in.
 UPDATE users SET email_verified = true
 WHERE auth0_id LIKE 'google-oauth2|%' AND email IS NOT NULL;

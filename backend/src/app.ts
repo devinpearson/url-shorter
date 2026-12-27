@@ -94,7 +94,7 @@ export function createApp(options: AppOptions) {
     }
   });
 
-  app.use("/api/auth", authRouter(passport));
+  app.use("/api/auth", authRouter(passport, pool));
   app.use("/api/urls", urlRouter(pool));
   app.use("/api/clubs", clubsRouter(pool));
   app.use("/api/invites", invitesRouter(pool));

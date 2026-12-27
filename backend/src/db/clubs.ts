@@ -19,7 +19,8 @@ export interface ClubSummary extends Club {
  * stays true after they leave: removing everyone else doesn't let the last officer take the links.
  */
 export const EVER_SHARED = (clubId: string) =>
-  `EXISTS (SELECT 1 FROM club_invites WHERE club_id = ${clubId} AND used_at IS NOT NULL)`;
+  `(EXISTS (SELECT 1 FROM club_invites WHERE club_id = ${clubId} AND used_at IS NOT NULL)
+    OR (SELECT count(*) FROM club_members WHERE club_id = ${clubId}) > 1)`;
 
 export interface ClubDetail extends Club {
   members: { id: string; displayName: string; joinedAt: Date }[];

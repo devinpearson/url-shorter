@@ -1,11 +1,13 @@
 import { Router } from "express";
 import type { AuthenticateCallback, AuthenticateOptions } from "passport";
-import type { SignInMethod } from "../db/users";
+import type { Pool } from "pg";
+import type { SignInMethod, User } from "../db/users";
+import { logIn } from "../logIn";
 import type { createPassport } from "../passport";
 
 const frontendUrl = (path = "/") => `${process.env.ORIGIN ?? ""}${path}`;
 
-export function authRouter(passport: ReturnType<typeof createPassport>) {
+export function authRouter(passport: ReturnType<typeof createPassport>, pool: Pool) {
   const router = Router();
 
   // Start Auth0 login
@@ -27,10 +29,7 @@ export function authRouter(passport: ReturnType<typeof createPassport>) {
         const used = (info as { used?: SignInMethod } | undefined)?.used;
         return res.redirect(frontendUrl(used ? `/login?used=${used}` : "/login"));
       }
-      req.login(user, (loginErr) => {
-        if (loginErr) return next(loginErr);
-        res.redirect(frontendUrl("/")); // Redirect to frontend after login
-      });
+      logIn(pool, req, user as User, next, () => res.redirect(frontendUrl("/")));
     };
     passport.authenticate("auth0", finish)(req, res, next);
   });

@@ -97,7 +97,8 @@ aren't counted. The list is in `backend/src/previewBots.ts`.
   again. To release a name for anyone, delete its row.
 - Each account signs in one way. Someone who tries another way with the same confirmed email is told which
   way they used before. Accounts are never joined by email: a stranger can sign up with someone's email and
-  a password of their own.
+  a password of their own. Once that has happened, each login ends the account's other sessions
+  (`users.one_session`).
 
 The site must be served over HTTPS: in production the login cookie is only sent over HTTPS, and nginx
 passes `X-Forwarded-Proto`.

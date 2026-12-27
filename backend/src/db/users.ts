@@ -5,9 +5,11 @@ export interface User {
   auth0Id: string;
   displayName: string;
   email: string | null;
+  /** Each login ends the account's other sessions (see findOrCreateUser). */
+  oneSession: boolean;
 }
 
-const COLUMNS = `id, auth0_id AS "auth0Id", display_name AS "displayName", email`;
+const COLUMNS = `id, auth0_id AS "auth0Id", display_name AS "displayName", email, one_session AS "oneSession"`;
 
 export async function findUserById(pool: Pool, id: string): Promise<User | null> {
   const { rows } = await pool.query<User>(`SELECT ${COLUMNS} FROM users WHERE id = $1`, [id]);
@@ -35,7 +37,8 @@ export class UsedOtherSignInError extends Error {
  *
  * The two are never joined automatically, even though both emails are confirmed: a stranger can
  * sign up with someone's email and a password of their own, and the owner may confirm the email
- * without thinking. An owner who is sent to such an account can reset its password by email.
+ * without thinking. An owner who is sent to such an account can reset its password by email, and
+ * their next login puts out anyone still in it (one_session).
  */
 export async function findOrCreateUser(
   pool: Pool,
@@ -76,7 +79,11 @@ export async function findOrCreateUser(
           `SELECT ${COLUMNS} FROM users WHERE email = $1 AND email_verified`,
           [email],
         );
-        if (rows[0]) throw new UsedOtherSignInError(methodOf(rows[0].auth0Id));
+        if (rows[0]) {
+          await client.query("UPDATE users SET one_session = true WHERE id = $1", [rows[0].id]);
+          await client.query("COMMIT");
+          throw new UsedOtherSignInError(methodOf(rows[0].auth0Id));
+        }
       }
       const { rows } = await client.query<User>(
         `INSERT INTO users (auth0_id, display_name, email, email_verified)
@@ -93,4 +100,12 @@ export async function findOrCreateUser(
   } finally {
     client.release();
   }
+}
+
+/** Logs an account out everywhere except the session with this id. */
+export async function endOtherSessions(pool: Pool, userId: string, sessionId: string) {
+  await pool.query("DELETE FROM session WHERE sess->'passport'->>'user' = $1 AND sid <> $2", [
+    userId,
+    sessionId,
+  ]);
 }

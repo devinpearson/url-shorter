@@ -189,6 +189,21 @@ describe("signing in another way with the same email", () => {
     expect((await findOrCreateUser(db(), google)).id).toBe(ada.id);
   });
 
+  it("puts a stranger out once the owner resets the password and logs in", async () => {
+    const login = { id: password.auth0Id, displayName: "Ada", email, emailVerified: true };
+    const stranger = await loggedIn(login);
+    const other = await loggedIn({ id: "auth0|9", email: "g@example.com", emailVerified: true });
+    // Any number of devices, until someone else's sign-in claims the email.
+    await loggedIn(login);
+    expect((await stranger.get("/api/auth/me")).body).not.toBeNull();
+
+    await expect(findOrCreateUser(db(), google)).rejects.toMatchObject({ method: "password" });
+    const ada = await loggedIn(login);
+    expect((await stranger.get("/api/auth/me")).body).toBeNull();
+    expect((await ada.get("/api/auth/me")).body).not.toBeNull();
+    expect((await other.get("/api/auth/me")).body).not.toBeNull();
+  });
+
   it("goes back to the login page with the reason, logged out", async () => {
     vi.spyOn(Auth0Strategy.prototype, "authenticate").mockImplementation(function (
       this: Auth0Strategy,
