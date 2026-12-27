@@ -134,7 +134,12 @@ export function clubsRouter(pool: Pool) {
     asyncHandler(async (req, res) => {
       const club = await memberClub(pool, req, res);
       if (!club) return;
-      res.status(201).json(await createInvite(pool, { clubId: club.id, userId: userId(req) }));
+      const invite = await createInvite(pool, { clubId: club.id, userId: userId(req) });
+      if (!invite) {
+        res.status(404).json(NOT_FOUND);
+        return;
+      }
+      res.status(201).json(invite);
     }),
   );
 

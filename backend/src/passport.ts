@@ -37,6 +37,8 @@ export function createPassport(pool: Pool) {
             auth0Id: profile.id,
             displayName: profile.displayName,
             email: profile.emails?.[0]?.value,
+            // Only in the raw profile; anything but a plain true counts as unconfirmed.
+            emailVerified: profile._json?.email_verified === true,
           });
           done(null, user);
         } catch (err) {

@@ -125,6 +125,23 @@ describe("link page", () => {
     expect(screen.getByRole("button", { name: "Save details" })).toBeDisabled();
   });
 
+  it("says a shared club's link stays with the club, instead of offering to move it", async () => {
+    const club = { id: "c1", slug: "sunrise", name: "Sunrise", memberCount: 2, linkCount: 1 };
+    vi.mocked(api.fetchLink).mockResolvedValue({ ...link(), clubId: "c1" });
+    vi.mocked(api.fetchClubs).mockResolvedValue([club]);
+    renderStats();
+    expect(await screen.findByText(/All the officers of Sunrise/)).toBeInTheDocument();
+    expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
+  });
+
+  it("lets a club's only officer take a link back", async () => {
+    const club = { id: "c1", slug: "sunrise", name: "Sunrise", memberCount: 1, linkCount: 1 };
+    vi.mocked(api.fetchLink).mockResolvedValue({ ...link(), clubId: "c1" });
+    vi.mocked(api.fetchClubs).mockResolvedValue([club]);
+    renderStats();
+    expect(await screen.findByRole("combobox", { name: "Who looks after it" })).toHaveValue("c1");
+  });
+
   it("suggests setting up a club when you have none", async () => {
     vi.mocked(api.fetchLink).mockResolvedValue(link());
     renderStats();

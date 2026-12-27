@@ -5,7 +5,7 @@ export default function Terms() {
   return (
     <LegalPage
       title="Terms of Use"
-      updated="7 November 2026"
+      updated="27 December 2026"
       intro={
         <p>
           Club Links is a free link shortener for Toastmasters clubs to share meeting sign-ups,
@@ -45,7 +45,8 @@ export default function Terms() {
           Short names are given on a first-come, first-served basis and don&apos;t give you any
           ownership of that name. They aren&apos;t case-sensitive, so &ldquo;Sunrise-Zoom&rdquo; and
           &ldquo;sunrise-zoom&rdquo; are the same link. Some names are reserved for the site itself.
-          Links can be deleted by you at any time.
+          Links can be deleted by you at any time. The name of a deleted link is kept for you, or
+          for the club that had it, because old posters may still show it.
         </p>
       </LegalSection>
 
@@ -87,6 +88,7 @@ export default function Terms() {
         </p>
         <p>
           To have your account and links deleted, use the <Link to="/contact">contact form</Link>.
+          Links that belong to a club stay with the club.
         </p>
       </LegalSection>
 

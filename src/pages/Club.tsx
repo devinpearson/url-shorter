@@ -122,8 +122,8 @@ export default function Club() {
       const leaving = member.id === user?.id;
       const sure = window.confirm(
         leaving
-          ? `Leave ${club.name}? You won't be able to change its links any more.`
-          : `Take ${member.displayName} off ${club.name}? They won't be able to change its links.`,
+          ? `Leave ${club.name}? You won't be able to change its links any more, and invites you made that nobody has used will stop working.`
+          : `Take ${member.displayName} off ${club.name}? They won't be able to change its links, and their unused invites will stop working.`,
       );
       if (!sure) return;
       await removeMember(slug, member.id);

@@ -28,17 +28,30 @@ const canManage = (param: string) =>
   `((club_id IS NULL AND user_id = ${param})
     OR club_id IN (SELECT club_id FROM club_members WHERE user_id = ${param}))`;
 
-/** Throws a unique violation (see isUniqueViolation) when the short id is taken. */
+/**
+ * Throws a unique violation (see isUniqueViolation) when the short id is taken. Returns null when
+ * it belonged to a deleted link that this person, or the club the link is for, didn't have.
+ */
 export async function createUrl(
   pool: Pool,
   input: { shortId: string; originalUrl: string; userId: string; clubId?: string | null },
-): Promise<ShortUrl> {
+): Promise<ShortUrl | null> {
   const { rows } = await pool.query<ShortUrl>(
-    `INSERT INTO urls (short_id, original_url, user_id, club_id) VALUES ($1, $2, $3, $4)
-     RETURNING ${COLUMNS}`,
+    `WITH made AS (
+       INSERT INTO urls (short_id, original_url, user_id, club_id)
+       SELECT $1, $2, $3::uuid, $4::uuid
+       WHERE NOT EXISTS (
+         SELECT 1 FROM retired_names
+         WHERE short_id = $1 AND (user_id = $3::uuid OR club_id = $4::uuid) IS NOT TRUE
+       )
+       RETURNING *
+     ), released AS (
+       DELETE FROM retired_names WHERE short_id IN (SELECT short_id FROM made)
+     )
+     SELECT ${COLUMNS} FROM made`,
     [input.shortId, input.originalUrl, input.userId, input.clubId ?? null],
   );
-  return rows[0];
+  return rows[0] ?? null;
 }
 
 /** The user's personal links and their clubs' links, newest first. */
@@ -113,11 +126,12 @@ export interface LinkChanges {
 
 export type UpdateResult =
   | { ok: true; url: ShortUrl }
-  | { ok: false; reason: "not-found" | "not-a-member" };
+  | { ok: false; reason: "not-found" | "not-a-member" | "stays-with-club" };
 
 /**
  * Changes a link the user can manage, keeping the old destination in the history. Moving a
  * link to a club needs membership of that club; making it personal makes the user its owner.
+ * A link can only leave a club that has no other officers, so nobody can take it from them.
  */
 export async function updateLink(
   pool: Pool,
@@ -150,6 +164,19 @@ export async function updateLink(
       if (member.rowCount === 0) {
         await client.query("ROLLBACK");
         return { ok: false, reason: "not-a-member" };
+      }
+    }
+
+    if (old.clubId && changes.clubId !== undefined && changes.clubId !== old.clubId) {
+      // Lock the club so nobody joins while it's checked.
+      await client.query("SELECT 1 FROM clubs WHERE id = $1 FOR UPDATE", [old.clubId]);
+      const others = await client.query(
+        "SELECT 1 FROM club_members WHERE club_id = $1 AND user_id <> $2",
+        [old.clubId, userId],
+      );
+      if (others.rowCount !== 0) {
+        await client.query("ROLLBACK");
+        return { ok: false, reason: "stays-with-club" };
       }
     }
 
@@ -248,7 +275,7 @@ export async function findInactiveUrls(pool: Pool, since: Date): Promise<Inactiv
   const { rows } = await pool.query<InactiveUrl>(
     `SELECT u.short_id AS "shortId", u.original_url AS "originalUrl", users.email AS "ownerEmail",
             u.clicks, u.created_at AS "createdAt", u.last_clicked_at AS "lastClickedAt"
-     FROM urls u JOIN users ON users.id = u.user_id
+     FROM urls u LEFT JOIN users ON users.id = u.user_id
      WHERE coalesce(u.last_clicked_at, u.created_at) < $1
      ORDER BY coalesce(u.last_clicked_at, u.created_at), u.short_id`,
     [since],

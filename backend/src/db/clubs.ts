@@ -98,17 +98,31 @@ export async function renameClub(pool: Pool, clubId: string, name: string) {
 
 /**
  * A new single-use invite link token. Only its hash is stored, so the link can be shown once,
- * when it's made.
+ * when it's made. Returns null if the user is no longer one of the club's officers.
  */
 export async function createInvite(pool: Pool, input: { clubId: string; userId: string }) {
   const token = randomBytes(18).toString("base64url");
-  const { rows } = await pool.query<{ id: string; expiresAt: Date }>(
-    `INSERT INTO club_invites (club_id, token_hash, created_by, expires_at)
-     VALUES ($1, $2, $3, now() + make_interval(days => $4))
-     RETURNING id, expires_at AS "expiresAt"`,
-    [input.clubId, hashToken(token), input.userId, INVITE_DAYS],
-  );
-  return { token, ...rows[0] };
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    // Lock the club first, as removeMember does. It cancels the invites of whoever it removes, so
+    // an invite is either made before that and cancelled, or refused here.
+    await client.query("SELECT 1 FROM clubs WHERE id = $1 FOR KEY SHARE", [input.clubId]);
+    const { rows } = await client.query<{ id: string; expiresAt: Date }>(
+      `INSERT INTO club_invites (club_id, token_hash, created_by, expires_at)
+       SELECT club_id, $2, user_id, now() + make_interval(days => $4)
+       FROM club_members WHERE club_id = $1 AND user_id = $3
+       RETURNING id, expires_at AS "expiresAt"`,
+      [input.clubId, hashToken(token), input.userId, INVITE_DAYS],
+    );
+    await client.query("COMMIT");
+    return rows[0] ? { token, ...rows[0] } : null;
+  } catch (err) {
+    await client.query("ROLLBACK").catch(() => {});
+    throw err;
+  } finally {
+    client.release();
+  }
 }
 
 /** Returns false when there's no such unused invite for the club. */
@@ -212,7 +226,8 @@ export type RemoveResult = "removed" | "not-found" | "last-member";
 
 /**
  * Takes someone off a club (or lets them leave). The last officer can't leave, so the club's
- * links always have someone looking after them.
+ * links always have someone looking after them. Unused invites they made are cancelled, so they
+ * can't use one to come back.
  */
 export async function removeMember(
   pool: Pool,
@@ -238,6 +253,10 @@ export async function removeMember(
         clubId,
         memberId,
       ]);
+      await client.query(
+        "DELETE FROM club_invites WHERE club_id = $1 AND created_by = $2 AND used_at IS NULL",
+        [clubId, memberId],
+      );
     }
     await client.query(result === "removed" ? "COMMIT" : "ROLLBACK");
     return result;

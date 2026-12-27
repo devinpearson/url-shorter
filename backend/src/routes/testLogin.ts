@@ -16,6 +16,7 @@ export function testLoginRouter(pool: Pool) {
         auth0Id: str(req.body?.id) ?? "test|officer",
         displayName: str(req.body?.displayName) ?? "Test Officer",
         email: str(req.body?.email),
+        emailVerified: req.body?.emailVerified === true,
       });
 
       req.login(user, (err) => {

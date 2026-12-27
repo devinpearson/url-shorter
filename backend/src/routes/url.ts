@@ -48,6 +48,13 @@ function parseHttpUrl(value: unknown): string | null {
 
 const BAD_URL = { message: "Please enter a valid http:// or https:// URL." };
 const NOT_A_MEMBER = { message: "You're not an officer of that club." };
+const STAYS_WITH_CLUB = {
+  message: "This link stays with the club, because the club has other officers.",
+};
+const NAME_RETIRED = {
+  message:
+    "That name was used before, and old posters may still show it. Only whoever had it can use it again. If that was your club, make the link for the club.",
+};
 
 /**
  * Reads the fields of a link edit. Returns the changes, or a message for the first field
@@ -136,8 +143,14 @@ export function urlRouter(pool: Pool) {
         const shortId = custom || generateShortName();
         try {
           const url = await createUrl(pool, { shortId, originalUrl, userId: userId(req), clubId });
-          res.status(201).json(url);
-          return;
+          if (url) {
+            res.status(201).json(url);
+            return;
+          }
+          if (custom) {
+            res.status(409).json(NAME_RETIRED);
+            return;
+          }
         } catch (err) {
           // The unique constraint on short_id is the source of truth, so concurrent creates are safe.
           if (!isUniqueViolation(err, "urls_short_id_key")) throw err;
@@ -190,6 +203,7 @@ export function urlRouter(pool: Pool) {
       });
       if (!result.ok) {
         if (result.reason === "not-a-member") res.status(403).json(NOT_A_MEMBER);
+        else if (result.reason === "stays-with-club") res.status(403).json(STAYS_WITH_CLUB);
         else res.status(404).json({ message: "Not found" });
         return;
       }
