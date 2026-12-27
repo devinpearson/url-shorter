@@ -46,7 +46,10 @@ export default function Privacy() {
           </li>
           <li>the clubs you help to run, when you joined them and the invites you made.</li>
         </ul>
-        <p>We keep these until you delete the link or ask us to delete your account.</p>
+        <p>
+          We keep these until you delete the link or ask us to delete your account. The name of a
+          deleted link is kept for you or your club, so that nobody else can take it.
+        </p>
         <p>
           Other officers of your club can see your name, when you joined and the invites you made.
           If you give a link to a club, they can also see the addresses it went to before. Anyone
