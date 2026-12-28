@@ -89,6 +89,23 @@ jobs:
           path: playwright-report/
           retention-days: 14
 
+  # The same image build and smoke test the deploy job runs, so a pull request shows a broken
+  # image before it is merged. Nothing is pushed or deployed from here.
+  image:
+    name: Docker image build and smoke test
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Build image
+        run: docker build -t club-links:pr .
+
+      - name: Smoke test
+        run: bash scripts/docker-smoke-test.sh club-links:pr
+
   lighthouse:
     name: Lighthouse score floors
     # About 2 minutes of Chrome runs, so only when started by hand.
